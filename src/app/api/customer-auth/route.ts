@@ -20,6 +20,14 @@ import {
   stripSensitiveCustomerFields,
   updateCustomerProfile,
 } from '@/lib/data-engine';
+import {
+  createStoreAdminSessionToken,
+  getConfiguredGdrStoreKey,
+  getStoreAdminSessionCookieOptions,
+  isSuperAdminEmail,
+  STORE_ADMIN_LOCKED_COOKIE,
+  STORE_ADMIN_SESSION_COOKIE,
+} from '@/lib/store-admin-auth';
 
 export async function GET(request: Request) {
   try {
@@ -51,6 +59,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       authenticated: true,
       customer,
+      isSuperAdmin: isSuperAdminEmail(customer.email),
       couponDetails,
       orders,
     });
@@ -71,6 +80,17 @@ export async function POST(request: Request) {
         ...getCustomerSessionCookieOptions(),
         maxAge: 0,
       });
+      res.cookies.set(STORE_ADMIN_SESSION_COOKIE, '', {
+        ...getStoreAdminSessionCookieOptions(),
+        maxAge: 0,
+      });
+      res.cookies.set(STORE_ADMIN_LOCKED_COOKIE, '1', {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 24 * 60 * 60,
+        secure: process.env.NODE_ENV === 'production',
+      });
       return res;
     }
 
@@ -90,13 +110,28 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: resData.error }, { status: resData.status });
       }
 
+      const isSuperAdmin = isSuperAdminEmail(resData.customer.email);
       const res = NextResponse.json({
         ok: true,
         customer: resData.customer,
+        isSuperAdmin,
         mode: resData.mode,
         message: resData.message,
       });
       res.cookies.set(CUSTOMER_SESSION_COOKIE, resData.token, getCustomerSessionCookieOptions());
+      if (isSuperAdmin) {
+        const adminToken = createStoreAdminSessionToken({
+          authMethod: 'supabase-owner',
+          email: String(resData.customer.email || '').trim().toLowerCase(),
+          storeKey: getConfiguredGdrStoreKey(),
+        });
+        res.cookies.set(
+          STORE_ADMIN_SESSION_COOKIE,
+          adminToken,
+          getStoreAdminSessionCookieOptions(true)
+        );
+        res.cookies.set(STORE_ADMIN_LOCKED_COOKIE, '', { path: '/', maxAge: 0 });
+      }
       return res;
     }
 
@@ -111,9 +146,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: resData.error }, { status: resData.status });
       }
 
+      const isSuperAdmin = isSuperAdminEmail(resData.customer.email);
       const res = NextResponse.json({
         ok: true,
         customer: resData.customer,
+        isSuperAdmin,
         message: `${resData.customer.name}님 환영합니다!`,
       });
       res.cookies.set(
@@ -121,6 +158,19 @@ export async function POST(request: Request) {
         resData.token,
         getCustomerSessionCookieOptions(rememberMe)
       );
+      if (isSuperAdmin) {
+        const adminToken = createStoreAdminSessionToken({
+          authMethod: 'supabase-owner',
+          email: String(resData.customer.email || '').trim().toLowerCase(),
+          storeKey: getConfiguredGdrStoreKey(),
+        });
+        res.cookies.set(
+          STORE_ADMIN_SESSION_COOKIE,
+          adminToken,
+          getStoreAdminSessionCookieOptions(rememberMe)
+        );
+        res.cookies.set(STORE_ADMIN_LOCKED_COOKIE, '', { path: '/', maxAge: 0 });
+      }
       return res;
     }
 

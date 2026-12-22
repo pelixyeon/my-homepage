@@ -9,6 +9,7 @@ import {
   hasConfiguredStoreAdminPassword,
   isHubWorkspace,
   isLocalhostRequest,
+  isSuperAdminEmail,
   isSupabaseConnectedForStoreAdmin,
   saveStoreAdminPasswordToEnvLocal,
   STORE_ADMIN_LOCKED_COOKIE,
@@ -19,6 +20,7 @@ import {
   verifyStoreAdminRequest,
 } from '@/lib/store-admin-auth';
 import { parseDotEnvFile } from '@/lib/env-status';
+import { DEFAULT_SUPER_ADMIN_EMAIL } from '@/lib/super-admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +64,8 @@ export async function GET(request: Request) {
       authenticated: session.authenticated,
       authMethod: session.authMethod || null,
       email: session.email || '',
+      isSuperAdmin: isSuperAdminEmail(session.email),
+      superAdminEmail: DEFAULT_SUPER_ADMIN_EMAIL,
       hasPassword,
       hasStoreKeyFallback,
       needsInitialSetup,

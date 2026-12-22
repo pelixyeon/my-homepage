@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { CustomerProfile } from '@/types/store';
 import { getEffectiveEnvKeys, getEnvStatusSummary } from '@/lib/env-status';
 import { validatePassword } from '@/lib/password-policy';
+import { isDefaultSuperAdminEmail } from '@/lib/super-admin';
 import {
   findRawCustomerByIdentifier,
   getRawCustomerById,
@@ -649,7 +650,10 @@ export async function loginStoreCustomer(input: {
         password,
       });
       if (!signInErr && signInData?.user) {
-        if (isPureOwnerAuthUser(signInData.user)) {
+        if (
+          isPureOwnerAuthUser(signInData.user) &&
+          !isDefaultSuperAdminEmail(lowerEmail)
+        ) {
           return {
             ok: false,
             error:
@@ -714,7 +718,11 @@ export async function loginStoreCustomer(input: {
       };
     }
     const profileRole = (customer as CustomerProfile & { role?: string }).role;
-    if (isPureOwnerAuthUser(liveSignData?.user) && profileRole === 'owner') {
+    if (
+      isPureOwnerAuthUser(liveSignData?.user) &&
+      profileRole === 'owner' &&
+      !isDefaultSuperAdminEmail(authEmail)
+    ) {
       return {
         ok: false,
         error: '스토어 운영자(사용자) 계정입니다. 스토어 관리자실(/admin01)에서 로그인해 주세요.',

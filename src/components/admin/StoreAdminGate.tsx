@@ -17,6 +17,7 @@ import {
   PasswordRulesIndicator,
 } from '@/components/PasswordRequirementsChecklist';
 import { validatePassword } from '@/lib/password-policy';
+import { DEFAULT_SUPER_ADMIN_EMAIL } from '@/lib/super-admin';
 
 export const STORE_ADMIN_LOGOUT_EVENT = 'gdr-store-admin-logout';
 
@@ -52,7 +53,7 @@ export function StoreAdminGate({
     hasStoreKeyFallback: false,
   });
 
-  const [loginMode, setLoginMode] = useState<'password' | 'email'>('password');
+  const [loginMode, setLoginMode] = useState<'password' | 'email'>('email');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
@@ -196,11 +197,13 @@ export function StoreAdminGate({
             <ShieldCheck className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900">
-            {status.needsInitialSetup ? '스토어 관리자 최초 비밀번호 설정' : title}
+            {loginMode === 'password' && status.needsInitialSetup
+              ? '스토어 관리자 최초 비밀번호 설정'
+              : title}
           </h1>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-            {status.needsInitialSetup
-              ? '최초 1회만 관리자실 전용 비밀번호를 설정하면 이후 최종 소비자의 접근이 완전히 차단됩니다.'
+            {loginMode === 'password' && status.needsInitialSetup
+              ? '최초 1회만 관리자실 전용 비밀번호를 설정하거나, 최고 관리자 이메일로 바로 로그인할 수 있습니다.'
               : subtitle}
           </p>
         </div>
@@ -212,7 +215,40 @@ export function StoreAdminGate({
             </div>
           )}
 
-          {status.needsInitialSetup ? (
+          <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('email');
+                setError('');
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-extrabold transition ${
+                loginMode === 'email'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5" />
+              최고 관리자 (이메일)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('password');
+                setError('');
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-extrabold transition ${
+                loginMode === 'password'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              관리자 비밀번호
+            </button>
+          </div>
+
+          {loginMode === 'password' && status.needsInitialSetup ? (
             <form onSubmit={handleInitialSetup} className="space-y-4">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-[11px] font-medium text-emerald-900">
                 <p className="flex items-center gap-1.5 font-extrabold">
@@ -275,55 +311,26 @@ export function StoreAdminGate({
             </form>
           ) : (
             <form onSubmit={handleLogin} className="space-y-4">
-              {status.supabaseConnected && (
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginMode('password');
-                      setError('');
-                    }}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-extrabold transition ${
-                      loginMode === 'password'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    관리자 비밀번호
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginMode('email');
-                      setError('');
-                    }}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-extrabold transition ${
-                      loginMode === 'email'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    운영자 계정(이메일)
-                  </button>
-                </div>
-              )}
-
               {loginMode === 'email' && (
-                <div>
-                  <label className="mb-1.5 block text-xs font-extrabold text-slate-700">
-                    운영자 이메일
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="owner@example.com"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:outline-none"
-                  />
-                </div>
+                <>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-emerald-900">
+                    최고 관리자 계정(<strong>{DEFAULT_SUPER_ADMIN_EMAIL}</strong>)으로 로그인하거나,
+                    쇼핑몰 메인에서 해당 계정으로 회원가입/로그인하면 자동으로 관리자실에 입장할 수 있습니다.
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-extrabold text-slate-700">
+                      최고 관리자 이메일
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={DEFAULT_SUPER_ADMIN_EMAIL}
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:outline-none"
+                    />
+                  </div>
+                </>
               )}
 
               <div>

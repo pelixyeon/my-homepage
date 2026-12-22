@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import ImagePickerField from '@/components/ui/ImagePickerField';
 import StudioIndexBadge from '@/components/store/StudioIndexBadge';
+import { StoreLang, STORE_UI_TEXT } from '@/lib/store-i18n';
 import {
   BoardCommentItem,
   BoardPostItem,
@@ -29,6 +30,7 @@ interface PhotoReviewSectionProps {
   brandName: string;
   layoutStyle: StoreLayoutStyle;
   showStudioIndex?: boolean;
+  lang?: StoreLang;
 }
 
 interface UnifiedPhotoReview {
@@ -53,7 +55,9 @@ export default function PhotoReviewSection({
   brandName,
   layoutStyle,
   showStudioIndex = false,
+  lang = 'ko',
 }: PhotoReviewSectionProps) {
+  const ui = STORE_UI_TEXT[lang];
   const [boardReviews, setBoardReviews] = useState<BoardPostItem[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [localLikesOffset, setLocalLikesOffset] = useState<Record<string, number>>({});
@@ -272,7 +276,7 @@ export default function PhotoReviewSection({
         setContent('');
         setRating(5);
         setWriteOpen(false);
-        setSubmitMessage('소중한 포토 리뷰가 등록되었습니다!');
+        setSubmitMessage(ui.photoReviewSubmitted);
         setTimeout(() => setSubmitMessage(null), 3500);
         await loadBoardReviews();
       }
@@ -332,7 +336,7 @@ export default function PhotoReviewSection({
             style={{ backgroundColor: primaryColor }}
           >
             <Camera className="h-4 w-4" />
-            <span>포토 후기 올리기</span>
+            <span>{ui.photoReviewWriteBtn}</span>
           </button>
         </div>
 
@@ -346,7 +350,7 @@ export default function PhotoReviewSection({
         {unifiedList.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-slate-200 bg-slate-50/70 py-14 text-center">
             <p className="text-sm font-medium text-slate-500">
-              아직 등록된 포토 리뷰가 없습니다. 첫 번째 포토 후기의 주인공이 되어보세요!
+              {ui.photoReviewEmpty}
             </p>
           </div>
         ) : (

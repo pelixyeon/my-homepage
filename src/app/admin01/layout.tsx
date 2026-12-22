@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -16,9 +16,12 @@ import {
   CalendarHeart,
   Lock,
   Puzzle,
+  LogOut,
+  ShieldCheck,
 } from 'lucide-react';
 import { GdrWalletBanner } from '@/components/admin/GdrWalletBanner';
 import { AdminDataProvider, useAdminData } from '@/components/admin/AdminDataProvider';
+import { StoreAdminGate, STORE_ADMIN_LOGOUT_EVENT } from '@/components/admin/StoreAdminGate';
 import { formatCrmPackBadgeLabel } from '@/lib/crm-pack-sync';
 
 const NAV_ITEMS = [
@@ -121,58 +124,119 @@ function AdminSidebarNav() {
   );
 }
 
+function AdminAccountFooter() {
+  const [adminEmail, setAdminEmail] = useState('');
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/store-admin-auth', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.email) setAdminEmail(String(d.email));
+        setIsSuperAdmin(Boolean(d?.isSuperAdmin));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await fetch('/api/store-admin-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {}
+    window.dispatchEvent(new Event(STORE_ADMIN_LOGOUT_EVENT));
+    setLoggingOut(false);
+  };
+
+  return (
+    <div className="hidden border-t border-white/10 p-4 lg:block">
+      {(isSuperAdmin || adminEmail) && (
+        <div className="mb-2.5 flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-amber-300" />
+          <div className="min-w-0">
+            <span className="block text-[10px] font-extrabold text-amber-300">
+              {isSuperAdmin ? '최고 관리자' : '스토어 관리자'}
+            </span>
+            {adminEmail && (
+              <span className="block truncate text-[11px] font-medium text-slate-300">
+                {adminEmail}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+      <button
+        type="button"
+        disabled={loggingOut}
+        onClick={handleLogout}
+        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-bold text-slate-300 transition hover:bg-rose-500/20 hover:text-rose-200 disabled:opacity-50"
+      >
+        <LogOut className="h-3.5 w-3.5" />
+        <span>{loggingOut ? '잠금 중...' : '로그아웃(잠금)'}</span>
+      </button>
+    </div>
+  );
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AdminDataProvider>
-      <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
-        {/* 좌측 사이드바 (스크롤해도 항상 고정 노출) */}
-        <aside className="flex w-full flex-col border-b border-slate-200 bg-slate-900 text-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
-          <div className="flex items-center justify-between px-6 pt-5 pb-4">
-            <Link href="/admin01" className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 font-black text-white">
-                G
-              </div>
-              <div>
-                <span className="block text-sm font-extrabold tracking-tight">
-                  스토어 관리자실
-                </span>
-                <span className="text-[11px] text-slate-400">내 자사몰 스토어 운영실</span>
-              </div>
-            </Link>
+    <StoreAdminGate>
+      <AdminDataProvider>
+        <div className="flex min-h-screen flex-col bg-slate-50 lg:flex-row">
+          {/* 좌측 사이드바 (스크롤해도 항상 고정 노출) */}
+          <aside className="flex w-full flex-col border-b border-slate-200 bg-slate-900 text-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
+            <div className="flex items-center justify-between px-6 pt-5 pb-4">
+              <Link href="/admin01" className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 font-black text-white">
+                  G
+                </div>
+                <div>
+                  <span className="block text-sm font-extrabold tracking-tight">
+                    스토어 관리자실
+                  </span>
+                  <span className="text-[11px] text-slate-400">내 자사몰 스토어 운영실</span>
+                </div>
+              </Link>
 
-            <div className="flex items-center gap-1.5 lg:hidden">
+              <div className="flex items-center gap-1.5 lg:hidden">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 shadow-sm"
+                >
+                  <Store className="h-3.5 w-3.5" /> 내 쇼핑몰
+                </Link>
+              </div>
+            </div>
+
+            {/* 상단 바로가기 버튼 (눈높이 상단 배치 — 스크롤 불필요 & 하단 N 배지 겹침 방지) */}
+            <div className="hidden px-4 pb-3 lg:block">
               <Link
                 href="/"
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 shadow-sm"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/15 py-2.5 px-3 text-xs font-extrabold text-amber-300 shadow-sm transition hover:bg-amber-400 hover:text-slate-950"
               >
-                <Store className="h-3.5 w-3.5" /> 내 쇼핑몰
+                <Store className="h-4 w-4 shrink-0" />
+                <span>내 쇼핑몰 바로가기</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" />
               </Link>
             </div>
-          </div>
 
-          {/* 상단 바로가기 버튼 (눈높이 상단 배치 — 스크롤 불필요 & 하단 N 배지 겹침 방지) */}
-          <div className="hidden px-4 pb-3 lg:block">
-            <Link
-              href="/"
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/15 py-2.5 px-3 text-xs font-extrabold text-amber-300 shadow-sm transition hover:bg-amber-400 hover:text-slate-950"
-            >
-              <Store className="h-4 w-4 shrink-0" />
-              <span>내 쇼핑몰 바로가기</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" />
-            </Link>
-          </div>
+            <div className="mx-4 mb-2 hidden border-t border-white/10 lg:block" />
 
-          <div className="mx-4 mb-2 hidden border-t border-white/10 lg:block" />
+            <AdminSidebarNav />
+            <AdminAccountFooter />
+          </aside>
 
-          <AdminSidebarNav />
-        </aside>
-
-        {/* 우측 본문 영역 */}
-        <main className="min-w-0 flex-1 p-4 sm:p-8">
-          <GdrWalletBanner />
-          {children}
-        </main>
-      </div>
-    </AdminDataProvider>
+          {/* 우측 본문 영역 */}
+          <main className="min-w-0 flex-1 p-4 sm:p-8">
+            <GdrWalletBanner />
+            {children}
+          </main>
+        </div>
+      </AdminDataProvider>
+    </StoreAdminGate>
   );
 }
